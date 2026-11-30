@@ -1,0 +1,1 @@
+run_id,trial_id,timestamp_utc,commit,hardware,os,runtime,scene_id,command_id,split,asr_build,vlm_build,allocation,asr_ms,vlm_encode_ms,vlm_decode_ms,servo_ms,end_to_end_ms,peak_memory_mib,asr_reference,asr_hypothesis,point_x,point_y,point_correct,task_success,outcome,notes
