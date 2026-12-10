@@ -5,10 +5,12 @@
 // Without CLPKV_PLAN the program runs unmodified whisper.cpp cross attention.
 //
 //   clpkv-runner --free MODEL PCM_LIST POLICY.i32 THREADS TRACE.jsonl
-//                [--metrics FILE] [--single-steps FILE] [--logits FILE] [--numa-node N]
+//                [--metrics FILE] [--single-steps FILE] [--logits FILE] [--numa-node N] [--audio-ctx N]
 // PCM_LIST holds one path per line to raw little-endian float32, 16 kHz mono PCM (at most 30 s each).
 // THREADS must equal the number of CPUs in the process affinity (use taskset) and be at most 4.
 // With --single-steps FILE the per-node CLP-KV clocks are written to FILE.cross.
+// --audio-ctx N encodes only the first N encoder positions (20 ms each; 0 = the model's 1500), like whisper.cpp's
+// audio_ctx; the cross-attention cache then holds N frames. Audio beyond N x 20 ms is cut (with a warning).
 //
 // A second mode (MODEL INPUT.f32 ... OUT.f32) replays a fixed token prefix and writes the logits.
 #include "whisper.h"
@@ -241,6 +243,7 @@ extern "C" void pi_clock_begin(void);
 extern "C" int64_t pi_clock_end(int*);
 extern "C" int64_t pi_key_tail_ns(void);
 extern int64_t pi_prepare_us;
+extern int64_t pi_cross_frames, pi_cross_bytes;   // set by every encode: positions and resident cross cache bytes
 struct pi_clock_row {int tokens,nodes;int64_t us,prepare,key_ns;};
 static std::vector<pi_clock_row> pi_clock_rows;
 static greedy_trace decode_utterance(whisper_context * ctx, const std::vector<float> & samples,
@@ -323,20 +326,36 @@ static void bind_free_memory(int node) {
 #endif
 }
 
+static int parse_audio_ctx(const std::string & text) {
+    size_t used = 0;
+    int n = -1;
+    try {
+        n = std::stoi(text, &used);
+    } catch (const std::exception &) {
+    }
+    if (used != text.size() || n < 0) {
+        throw std::runtime_error("--audio-ctx must be 0 (model default) or a positive number of encoder positions, got "
+                                 + text);
+    }
+    return n;
+}
+
 static int run_free(int argc, char ** argv) {
     if (argc < 7 || argc % 2 == 0) {
         throw std::runtime_error("usage: clpkv-runner --free MODEL PCM_LIST POLICY.i32 THREADS TRACE.jsonl "
-                                 "[--logits FILE] [--metrics FILE] [--single-steps FILE] [--numa-node N]");
+                                 "[--logits FILE] [--metrics FILE] [--single-steps FILE] [--numa-node N] [--audio-ctx N]");
     }
     const char * logits_path = nullptr;
     const char * metrics_path = nullptr;
     const char * steps_path = nullptr;
     int numa_node = -1;
+    int audio_ctx = -1;
     for (int i = 7; i < argc; i += 2) {
         const std::string option = argv[i];
         if (option == "--logits" && !logits_path) logits_path = argv[i + 1];
         else if (option == "--metrics" && !metrics_path) metrics_path = argv[i + 1];
         else if (option == "--single-steps" && !steps_path) steps_path = argv[i + 1];
+        else if (option == "--audio-ctx" && audio_ctx == -1) audio_ctx = parse_audio_ctx(argv[i + 1]);
         else if (option == "--numa-node" && numa_node == -1) {
             numa_node = std::stoi(argv[i + 1]);
             bind_free_memory(numa_node);
@@ -365,6 +384,13 @@ static int run_free(int argc, char ** argv) {
     const int64_t positions = int64_t(policy_data[3]) + policy_data[2] - 1;
     const auto ctx = load_model(argv[2], positions, policy_data[3]);
     const auto policy = read_policy(policy_data, ctx.get());
+    // Called even for the default (0): it allocates the CLP-KV cache once, for the frames actually encoded.
+    if (whisper_set_audio_ctx(ctx.get(), audio_ctx < 0 ? 0 : audio_ctx) != 0) {
+        throw std::runtime_error("--audio-ctx " + std::to_string(audio_ctx) + " is out of range 1.."
+                                 + std::to_string(whisper_n_audio_ctx(ctx.get())) + " (0 = model default)");
+    }
+    const int frames = audio_ctx > 0 ? audio_ctx : whisper_n_audio_ctx(ctx.get());
+    const size_t covered = size_t(frames) * (WHISPER_SAMPLE_RATE / 50);   // one encoder position = 20 ms
     std::vector<double> single_steps;
     size_t index = 0;
     for (std::string path; std::getline(list, path); ++index) {
@@ -372,10 +398,19 @@ static int run_free(int argc, char ** argv) {
         const auto start = clock_type::now();
         const auto samples = read_array<float>(path.c_str());
         if (samples.size() > pcm_limit) throw std::runtime_error("PCM exceeds one Whisper window");
+        if (samples.size() > covered) {
+            std::cerr << "warning: " << path << " is " << double(samples.size()) / WHISPER_SAMPLE_RATE
+                      << " s long; --audio-ctx " << frames << " encodes only the first "
+                      << double(covered) / WHISPER_SAMPLE_RATE << " s, the rest is cut\n";
+        }
         const auto row = decode_utterance(ctx.get(), samples, policy, threads, dump ? &logits : nullptr,
                                           steps_path ? &single_steps : nullptr);
+        if (index == 0) {
+            std::clog << "audio_ctx=" << pi_cross_frames << " cross_cache_bytes=" << pi_cross_bytes << '\n';
+        }
         trace << "{\"index\":" << index << ",\"status\":\"" << row.status << "\",\"decoder_calls\":" << row.calls
               << ",\"hit_cap\":" << (row.hit_cap ? "true" : "false")
+              << ",\"audio_ctx\":" << pi_cross_frames << ",\"cross_cache_bytes\":" << pi_cross_bytes
               << ",\"frontend_s\":" << row.frontend_s << ",\"encode_s\":" << row.encode_s
               << ",\"decode_s\":" << row.decode_s << ",\"wall_s\":" << elapsed(start) << ",\"tokens\":[";
         for (size_t i = 0; i < row.tokens.size(); ++i) trace << (i ? "," : "") << row.tokens[i];
@@ -389,7 +424,8 @@ static int run_free(int argc, char ** argv) {
         metrics << "{\"threads\":" << threads << ",\"cpu_affinity\":[";
         for (size_t i = 0; i < affinity.size(); ++i) metrics << (i ? "," : "") << affinity[i];
         metrics << "],\"peak_rss_kib\":" << self_peak_rss_kib() << ",\"peak_rss_method\":\"runner VmHWM\""
-                << ",\"numa_node\":" << numa_node << ",\"sentences\":" << index << "}\n";
+                << ",\"numa_node\":" << numa_node << ",\"sentences\":" << index << ",\"audio_ctx\":" << frames
+                << ",\"cross_cache_bytes\":" << pi_cross_bytes << "}\n";
         if (!metrics) throw std::runtime_error("could not write greedy process metrics");
     }
     if (steps_path) {

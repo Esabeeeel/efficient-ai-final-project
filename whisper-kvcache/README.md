@@ -33,11 +33,11 @@ In the code CLP-KV is called S1 (`pi_s1` namespace, `s1-*.inc` files).
 | Path | What it is |
 |---|---|
 | `pi/src/` | CLP-KV writer (`writer.cpp`) and readers (`reader.cpp`) in C++/NEON for aarch64, the whisper.cpp graph nodes (`graph.h`), the plan loader (`clpkv-plan.h`) and the cache layout (`s1-*.inc`) |
-| `pi/patches/whisper.cpp-clpkv.patch` | The patch to whisper.cpp `d2c6f05a46dacf663e357bcf0ed40f542a72825d`: replaces the cross-attention cache write and read with the CLP-KV nodes when a plan is given, skips allocating the FP16 cross cache, and adds per-node clocks |
+| `pi/patches/whisper.cpp-clpkv.patch` | The patch to whisper.cpp `d2c6f05a46dacf663e357bcf0ed40f542a72825d`: replaces the cross-attention cache write and read with the CLP-KV nodes when a plan is given, skips allocating the FP16 cross cache, adds `whisper_set_audio_ctx()` and per-node clocks |
 | `pi/runner/clpkv-runner.cpp` | Command-line runner: greedy decoding of raw PCM files, token trace, per-step and per-node timings, peak RSS |
 | `pi/CMakeLists.txt`, `pi/cmake/` | Build of the runner against the patched whisper.cpp; aarch64 cross toolchain file |
 | `pi/scripts/` | `fetch_whisper_cpp.sh`, `build.sh`, `check_kernels.sh`, `transcribe.py`, `bench.py`, `fetch_bench_audio.py`, `board_info.sh`, `clpkv_tools.py` (helpers, standard library only) |
-| `pi/plans/` | Plan files (`.kvp`, a few hundred bytes each) for the two release models, and `plans.json` binding each plan to its model's SHA-256 |
+| `pi/plans/` | Plan files (`.kvp`, a few hundred bytes each) for the three release models, and `plans.json` binding each plan to its model's SHA-256 |
 | `pi/policy/en-transcribe-greedy.i32` | Decoding policy read by the runner: English, transcribe, no timestamps, greedy, at most 200 tokens, Whisper's default token suppression |
 | `pi/check/fixture.cpp` | Kernel test: checks the NEON writer and both readers against `clpkv-packet-oracle.bin` from the Release |
 | `pi/bench/utterances.json` | The 33 benchmark utterances we timed on the Pi: corpus, split, id, length, SHA-256 of the PCM (audio not included) |
@@ -51,6 +51,7 @@ In the code CLP-KV is called S1 (`pi_s1` namespace, `s1-*.inc` files).
 | Release file | Model | Size | SHA-256 | Plans |
 |---|---|---:|---|---|
 | `ggml-tiny-gptq-q4_0.bin` | Whisper tiny (multilingual), 4-bit GPTQ weights with group size 32, stored in whisper.cpp's Q4_0 format (runs on the stock Q4_0 kernels) | 25,321,834 B | `ec15db16ea177f85c32341ab2767ede07237ffff77881639834e3ce75c134651` | `pi/plans/tiny-gptq-q4_0/` |
+| `ggml-base-gptq-q4_0.bin` | Whisper base (multilingual), same format. **Not measured on a Raspberry Pi** (see below) | 46,471,066 B | `fddb6e5b3095467d1e943ec3459264cd1ec157473a53b34bd5b5404939b7de94` | `pi/plans/base-gptq-q4_0/` |
 | `ggml-small-gptq-q4_0.bin` | Whisper small (multilingual), same format | 145,458,032 B | `4e7eff4be8240043f4d4e44142970dfe9d6381248de961eda7cbd2b5ac841263` | `pi/plans/small-gptq-q4_0/` |
 | `clpkv-runner-aarch64` | Prebuilt `clpkv-runner`, static aarch64 (64-bit Raspberry Pi OS) | | see `SHA256SUMS` | |
 | `clpkv-check-aarch64` | Prebuilt kernel test (`pi/check/fixture.cpp`), static aarch64 | | see `SHA256SUMS` | |
@@ -60,9 +61,20 @@ Each model has four plans: `clpkv-2bit.kvp`, `clpkv-3bit.kvp`, `clpkv-4bit.kvp` 
 `fp16.kvp`. A plan was fitted for one model file; `transcribe.py` and `bench.py` pick it by the model's SHA-256 from
 `pi/plans/plans.json`. The runner itself only checks the plan's own SHA-256 and its layer/head shape.
 
+All three models' CLP-KV plans were fitted the same way, on that model file with whisper.cpp on CPU: the per-head
+coefficients `a` from 128 calibration utterances (seed 0, from our LibriSpeech train-clean-100 calibration pool),
+`c = 0.5`, and `kappa` chosen from {2, 3, 4} by the smallest summed logit KL divergence against the FP16 cache on the
+first 8 calibration prefixes. The chosen `kappa` is 3 at 2 bits and 4 at 3 and 4 bits for tiny, base and small.
+The `fp16.kvp` plans depend only on the model's layer and head counts. The base `fp16.kvp` was generated with the
+same code as the tiny and small ones, which it reproduces byte for byte.
+
+**Whisper base was not measured on a Raspberry Pi.** Its plans and the prebuilt runner were checked functionally
+under QEMU (Cortex-A72); the reference numbers below are for tiny and small only.
+
 ```bash
-scripts/download_models.sh                     # both models into ./models (needs: gh auth login)
-scripts/download_models.sh --tiny --binaries   # tiny model + prebuilt binaries + kernel test oracle
+scripts/download_models.sh                     # all three models into ./models, about 217 MB (needs: gh auth login)
+scripts/download_models.sh --base              # one model: --tiny 25 MB, --base 46 MB, --small 145 MB (combinable)
+scripts/download_models.sh --tiny --binaries   # tiny model + prebuilt binaries + kernel test oracle (+ 9 MB)
 ```
 
 ## Running on a Raspberry Pi
@@ -137,13 +149,41 @@ python3 pi/scripts/clpkv_tools.py detok models/ggml-tiny-gptq-q4_0.bin trace.jso
 ```
 
 - `THREADS` (here 4) must equal the number of CPUs the process may use (hence `taskset`), and at most 4.
-- `trace.jsonl`: one line per input with the status, decoder calls, encoder/decoder/whole times and token ids.
+- `trace.jsonl`: one line per input with the status, decoder calls, encoder positions used (`audio_ctx`), cross
+  cache bytes, encoder/decoder/whole times and token ids.
 - `steps.txt`: the duration of every single-token decoder call; `steps.txt.cross`: per call, the number of input
   tokens, the number of timed CLP-KV nodes, their summed wall time (us), the cross preparation time (us, encoder row)
   and the K-reader time on the last-finishing worker (ns).
-- `metrics.json`: threads, CPU affinity, peak RSS (`VmHWM`). The log line `CLPKV cache reader=... resident=...`
-  gives the cache size in bytes.
+- `metrics.json`: threads, CPU affinity, peak RSS (`VmHWM`), `audio_ctx` and `cross_cache_bytes`. The log line
+  `CLPKV cache reader=... resident=... frames=...` gives the cache size in bytes and its number of frames.
 - Without `CLPKV_PLAN` the runner falls back to unmodified whisper.cpp cross attention.
+
+### Shorter encoder window (`--audio-ctx`)
+
+`--audio-ctx N` (runner, `transcribe.py`, `bench.py`) is whisper.cpp's `audio_ctx`: the encoder processes only the
+first `N` of its 1500 positions, 20 ms of audio each, so `N` covers `N x 20 ms`; `0` (the default) means 1500. It
+lowers the encoder's work and shrinks the cross-attention cache to `N` frames, and with it the cross attention of
+every decoder step.
+
+```bash
+python3 pi/scripts/transcribe.py --runner pi/build-native/clpkv-runner \
+    --model models/ggml-tiny-gptq-q4_0.bin --mode clpkv-2bit --reader tbl --audio-ctx 768 jfk.wav   # first 15.36 s
+```
+
+- Whisper was trained only on full 1500-position (30 s) windows, so accuracy may drop at smaller `N`. Audio
+  beyond `N x 20 ms` is cut; the runner then prints a warning on stderr.
+- The CLP-KV plans (`a`, `kappa`) were fitted on full windows. The per-channel steps and means are computed from the
+  frames of each window that is actually encoded, so they follow `N`.
+- We have not measured the WER at a reduced `audio_ctx`; we only ran it on `jfk.wav` (11 s) under QEMU. At 768,
+  tiny's FP16 cache shrinks exactly by `N/1500` (9,216,000 to 4,718,592 B) and its 2-bit CLP-KV cache from 1,196,368
+  to 634,192 B (the per-channel tables do not shrink); tiny's tokens were unchanged at 600 and 768. Base at 600 already
+  changes "ask" to "asked", also without a plan.
+- The PyTorch reference (`eval/`) does not support it: Hugging Face Whisper requires a fixed 3000-frame mel input.
+- The runner records the positions used and the cache bytes in `trace.jsonl`, `metrics.json` and its log
+  (`audio_ctx=... cross_cache_bytes=...`). Without `CLPKV_PLAN` the unmodified whisper.cpp cross cache stays
+  allocated for 1500 positions; only its first `N` are used.
+- In the patched library the setting is `whisper_set_audio_ctx(ctx, N)` (declared in `whisper.h`; returns -1 outside
+  0..1500). It also sizes the CLP-KV cache, which is allocated once for the frames actually encoded.
 
 ### Timing several configurations
 
@@ -222,9 +262,10 @@ order and can occasionally pick a different token.
 
 Source: our Pi 4B measurement of 2026-11-28/29, one run per configuration. The binary measured there was built from
 the same CLP-KV sources; this package removes timing labels on the unused whisper.cpp FP16 path, renames the
-environment variables to `CLPKV_*`, and limits the runner to at most 4 threads. The prebuilt binaries in the Release
-reproduce the Pi 4B token sequences of all seven tiny configurations above under QEMU (Cortex-A72), but have not yet
-been run on real hardware.
+environment variables to `CLPKV_*`, limits the runner to at most 4 threads, and adds `--audio-ctx` (the CLP-KV cache
+is now allocated when the encoder runs, for the actual number of frames). With the default window, the prebuilt
+binaries in the Release reproduce the Pi 4B token sequences of all seven tiny configurations above under QEMU
+(Cortex-A72), but have not yet been run on real hardware.
 
 ## Accuracy experiments in PyTorch (`eval/`)
 

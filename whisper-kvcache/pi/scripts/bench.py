@@ -8,6 +8,7 @@ Each round runs every arm in a separate process, rotating the order between roun
   fp16, clpkv-2bit:mac, clpkv-2bit:tbl, clpkv-3bit:mac, clpkv-3bit:tbl, clpkv-4bit:mac, clpkv-4bit:tbl
 (--arms selects a subset). Reported per arm: medians over utterances, then the median over rounds
 (peak RSS: the maximum). Per-process outputs and summary.json are kept under --out.
+--audio-ctx N is passed to every process (encoder positions, 20 ms each; see the README).
 For stable numbers keep the board otherwise idle and watch the temperature (vcgencmd measure_temp).
 """
 import argparse
@@ -38,8 +39,13 @@ def main():
     p.add_argument("--plans", type=Path, default=HERE.parent / "plans/plans.json")
     p.add_argument("--policy", type=Path, default=HERE.parent / "policy/en-transcribe-greedy.i32")
     p.add_argument("--threads", type=int, default=4)
+    p.add_argument("--audio-ctx", type=int, metavar="N",
+                   help="encode only the first N encoder positions (20 ms each, 1..1500; 0 = 1500): less encoder "
+                        "work and an N-frame cross cache; audio beyond N x 20 ms is cut")
     p.add_argument("--emulator", default="", help="command prefix such as qemu-aarch64-static (functional tests only)")
     args = p.parse_args()
+    if args.audio_ctx is not None and args.audio_ctx < 0:
+        p.error("--audio-ctx must be 0 or positive")
 
     args.out.mkdir(parents=True)
     lines = args.pcm_list.read_text(encoding="utf-8").splitlines() if args.pcm_list else []
@@ -62,7 +68,8 @@ def main():
             mode, _, reader = arm.partition(":")
             plan, digest = t.find_plan(args.plans, args.model, mode)
             rows, summary = t.run_runner(args.runner, args.model, pcm, args.policy, args.out / f"round-{r}" / arm,
-                                         plan, digest, reader or "mac", args.threads, args.emulator.split())
+                                         plan, digest, reader or "mac", args.threads, args.emulator.split(),
+                                         args.audio_ctx)
             results[arm].append(summary)
             tokens.setdefault(arm, [row["tokens"] for row in rows])
             print(f"round {r} {arm}: utterance {summary['sentence_ms']:.1f} ms, step {summary['decoder_step_ms']:.2f} ms,"
@@ -72,6 +79,7 @@ def main():
         table[arm] = {k: (max if k == "peak_rss_MiB" else median)([x[k] for x in rounds]) for k, _ in COLUMNS}
     same = {arm: sum(a == b for a, b in zip(tokens[arm], tokens[arms[0]])) for arm in arms}
     (args.out / "summary.json").write_text(json.dumps({"model_sha256": t.sha256(args.model), "utterances": len(pcm),
+                                                       "audio_ctx": results[arms[0]][0]["audio_ctx"],
                                                        "rounds": args.rounds, "arms": table,
                                                        f"same_tokens_as_{arms[0]}": same, "raw": results},
                                                       indent=2) + "\n", encoding="utf-8")

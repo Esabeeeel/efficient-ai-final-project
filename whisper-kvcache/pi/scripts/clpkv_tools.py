@@ -137,10 +137,11 @@ def find_plan(plans_json, model, mode):
 
 
 def run_runner(runner, model, pcm_paths, policy, out, plan=None, plan_sha256=None, reader="mac", threads=4,
-               emulator=()):
+               emulator=(), audio_ctx=None):
     """Run clpkv-runner --free on a list of raw float32 PCM files; outputs go to the new directory `out`.
     The process is pinned to the first `threads` allowed CPUs (the runner requires affinity size == THREADS).
-    `emulator` is an optional command prefix, e.g. ["qemu-aarch64-static", "-cpu", "cortex-a72"]."""
+    `emulator` is an optional command prefix, e.g. ["qemu-aarch64-static", "-cpu", "cortex-a72"].
+    `audio_ctx` (encoder positions, 0 = model default) is passed as --audio-ctx when not None."""
     import os
     import subprocess
     out = Path(out)
@@ -157,9 +158,14 @@ def run_runner(runner, model, pcm_paths, policy, out, plan=None, plan_sha256=Non
         raise ValueError(f"need {threads} CPUs, this process may use {sorted(os.sched_getaffinity(0))}")
     argv = [*emulator, str(runner), "--free", str(model), str(listing), str(policy), str(threads), str(out / "trace.jsonl"),
             "--metrics", str(out / "metrics.json"), "--single-steps", str(out / "steps.txt")]
+    if audio_ctx is not None:
+        argv += ["--audio-ctx", str(audio_ctx)]
     with (out / "runner.log").open("wb") as log:
-        subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, env=env, check=True,
-                       preexec_fn=lambda: os.sched_setaffinity(0, cpus))
+        done = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, env=env,
+                              preexec_fn=lambda: os.sched_setaffinity(0, cpus))
+    if done.returncode != 0:
+        last = (out / "runner.log").read_text(encoding="utf-8", errors="replace").strip().splitlines()[-1:]
+        raise RuntimeError(f"clpkv-runner exited with status {done.returncode}: {' '.join(last)} (log: {out / 'runner.log'})")
     return parse_run(out, layers=read_model(model, vocab=False)[0]["n_text_layer"])
 
 
@@ -208,6 +214,8 @@ def parse_run(out, layers):
         "cross_prepare_ms": med(prepare),
         "reader": cache[0][0] if cache else None,
         "cache_resident_B": int(cache[0][3]) if cache else None,
+        "audio_ctx": metrics.get("audio_ctx"),
+        "cross_cache_B": metrics.get("cross_cache_bytes"),
         "peak_rss_MiB": metrics["peak_rss_kib"] / 1024,
         "decoder_calls": sum(r["decoder_calls"] for r in rows),
     }

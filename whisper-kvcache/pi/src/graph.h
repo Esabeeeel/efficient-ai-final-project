@@ -1,8 +1,11 @@
 #pragma once
 #include "codec.h"
 #include "ggml.h"
+#include <array>
+#include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <string>
 // CLP-KV cross-attention cache inside the whisper.cpp graph (included by the patched src/whisper.cpp).
 // Plan schema expected by the SHA-checked sidecar loader in clpkv-plan.h.
 namespace clpkv_schema {
@@ -19,27 +22,42 @@ extern "C" void pi_key_record(int ith,int layer,int64_t ns);
 struct Layer {kv::Cache cache; bool lut=false; int id=0;};
 struct Window {
     std::vector<Layer> layers;
-    void init(int count,int heads,int frames){
+    std::vector<std::array<Plan,2>> plans;
+    std::string sha256;
+    int frames=0;
+    size_t resident=0;
+    // Loads and checks the plan. The cache is allocated by ensure() for the encoder's actual number of positions.
+    void init(int count,int heads){
         const char *file=std::getenv("CLPKV_PLAN");
         if(!file)return;
         const auto sidecar=clpkv_plan::load(file,std::getenv("CLPKV_PLAN_SHA256"),count,heads);
         const char *reader=std::getenv("CLPKV_READER");const bool lut=reader && !std::strcmp(reader,"tbl");
         if(reader && !lut && std::strcmp(reader,"mac"))throw std::runtime_error("CLPKV_READER must be mac or tbl");
-        layers.resize(count);
-        size_t wire=0,resident=0,actual=0;
+        sha256=sidecar.sha256;layers.resize(count);plans.resize(count);
         for(int i=0;i<count;++i) {
-            auto &l=layers[i];l.lut=lut;l.id=i;l.cache.heads=heads;l.cache.frames=frames;
+            auto &l=layers[i];l.lut=lut;l.id=i;l.cache.heads=heads;
             for(int v=0;v<2;++v){
                 const auto &side=v?sidecar.layers[i].v:sidecar.layers[i].k;
-                Plan p;p.kappa=fp16(side[0].kappa);
+                Plan &p=plans[i][v];p.kappa=fp16(side[0].kappa);
                 for(const auto &h:side){p.a.push_back(fp16(h.a));p.c.push_back(fp16(h.c));p.bits.insert(p.bits.end(),width,h.bits);}
-                auto &s=v?l.cache.v:l.cache.k;s=allocate_side(heads,frames,v,p);
+            }
+        }
+    }
+    // (Re)allocates the cache for n encoder positions (audio_ctx); no-op without a plan or when n is unchanged.
+    void ensure(int n){
+        if(layers.empty() || n==frames)return;
+        size_t wire=0,actual=0;resident=0;
+        for(auto &l:layers){
+            l.cache.frames=n;
+            for(int v=0;v<2;++v){
+                auto &s=v?l.cache.v:l.cache.k;s=Side{};s=allocate_side(l.cache.heads,n,v,plans[l.id][v]);
                 wire+=s.wire_bytes();resident+=s.runtime_bytes();
                 actual+=s.f16()?sizeof(Side)+s.payload.capacity()+s.widths.capacity()+4*s.group_start.capacity():s.runtime_bytes();
             }
         }
-        std::fprintf(stderr,"CLPKV cache reader=%s plan=%s wire=%zu resident=%zu side_objects_and_allocations=%zu\n",
-                     lut?"tbl":"mac",sidecar.sha256.c_str(),wire,resident,actual);
+        frames=n;
+        std::fprintf(stderr,"CLPKV cache reader=%s plan=%s wire=%zu resident=%zu side_objects_and_allocations=%zu frames=%d\n",
+                     layers[0].lut?"tbl":"mac",sha256.c_str(),wire,resident,actual,n);
     }
 };
 inline void writer_node(ggml_tensor *dst,int ith,int nth,void *arg){

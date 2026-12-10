@@ -47,6 +47,54 @@
     "layers": 4,
     "heads": 6
   },
+  "base-gptq-q4_0": {
+    "weights": "ggml-base-gptq-q4_0.bin",
+    "weight_sha256": "fddb6e5b3095467d1e943ec3459264cd1ec157473a53b34bd5b5404939b7de94",
+    "plans": {
+      "clpkv-2bit": {
+        "file": "base-gptq-q4_0/clpkv-2bit.kvp",
+        "sha256": "2b003a84d25a11c92303644fe128cb278ca7e1492b146c0a846855e9772d2294",
+        "bits_k_v": [
+          2
+        ],
+        "kappa": [
+          3.0
+        ]
+      },
+      "clpkv-3bit": {
+        "file": "base-gptq-q4_0/clpkv-3bit.kvp",
+        "sha256": "a0c1ac25384a4be7f20e3ac01c359c7841300922fcdb11abc2d34f69982a2501",
+        "bits_k_v": [
+          3
+        ],
+        "kappa": [
+          4.0
+        ]
+      },
+      "clpkv-4bit": {
+        "file": "base-gptq-q4_0/clpkv-4bit.kvp",
+        "sha256": "ba6f4ac510eefe976045f2f112bf4ed2043c124dc3418f0e50be7e6f90b6608f",
+        "bits_k_v": [
+          4
+        ],
+        "kappa": [
+          4.0
+        ]
+      },
+      "fp16": {
+        "file": "base-gptq-q4_0/fp16.kvp",
+        "sha256": "9b19a27ad95c3bff72ecdb5c5622ca15af3312766ac0fa1d961c36aa1034d276",
+        "bits_k_v": [
+          16
+        ],
+        "kappa": [
+          1.0
+        ]
+      }
+    },
+    "layers": 6,
+    "heads": 8
+  },
   "small-gptq-q4_0": {
     "weights": "ggml-small-gptq-q4_0.bin",
     "weight_sha256": "4e7eff4be8240043f4d4e44142970dfe9d6381248de961eda7cbd2b5ac841263",
