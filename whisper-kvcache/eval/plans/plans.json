@@ -1,0 +1,50 @@
+{
+  "whisper-tiny": {
+    "weights": "ggml F16 conversion of openai/whisper-tiny (not distributed)",
+    "weight_sha256": "bf4711d269a0c0bc7d8411fc2d78d4c6727a215406da46c42975e15684b01746",
+    "plans": {
+      "clpkv-2bit": {
+        "file": "whisper-tiny/clpkv-2bit.kvp",
+        "sha256": "846f3280c299008b79aa435d4e35467e754f930e48abb908e60ef0aa8c51b422",
+        "bits_k_v": [
+          2
+        ],
+        "kappa": [
+          3.0
+        ]
+      },
+      "clpkv-3bit": {
+        "file": "whisper-tiny/clpkv-3bit.kvp",
+        "sha256": "8f9eecbc05f16b11e65514cbba86f5ef371b47ab5203cd76787c9cd1956d3811",
+        "bits_k_v": [
+          3
+        ],
+        "kappa": [
+          4.0
+        ]
+      },
+      "clpkv-4bit": {
+        "file": "whisper-tiny/clpkv-4bit.kvp",
+        "sha256": "6d8205655bf2d35af432ea3236745e21706afaf8c8f8db900292f02513de622c",
+        "bits_k_v": [
+          4
+        ],
+        "kappa": [
+          4.0
+        ]
+      },
+      "fp16": {
+        "file": "whisper-tiny/fp16.kvp",
+        "sha256": "66a985cc26830915a14dbdc5ae490f7038481496d9a72dc3023ea3fdf10f7298",
+        "bits_k_v": [
+          16
+        ],
+        "kappa": [
+          1.0
+        ]
+      }
+    },
+    "layers": 4,
+    "heads": 6
+  }
+}

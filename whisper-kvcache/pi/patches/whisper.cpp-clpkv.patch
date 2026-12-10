@@ -1,0 +1,141 @@
+diff --git a/ggml/src/ggml-cpu/ggml-cpu.c b/ggml/src/ggml-cpu/ggml-cpu.c
+index c2826fc..0c2c55a 100644
+--- a/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -3117,6 +3117,34 @@ static int ggml_cpu_try_fuse_ops(
+     return 0;
+ }
+ 
++// CLP-KV node clocks (pi_cache_write.* / pi_cache_read.* nodes, ggml workers 0-3).
++// One timing process owns one graph at a time. Existing ggml worker barriers
++// delimit each named node; no additional synchronization or per-node logging.
++struct pi_clock_lane { int64_t first[64], last[64], key_ns[64]; };
++static struct pi_clock_lane pi_lanes[4];
++void pi_key_record(int ith,int layer,int64_t ns) { if(ith>=0 && ith<4 && layer>=0 && layer<64) pi_lanes[ith].key_ns[layer]=ns; }
++int64_t pi_key_tail_ns(void) {
++    int64_t total=0;
++    for(int n=0;n<64;++n){
++        int end=0;for(int w=1;w<4;++w)if(pi_lanes[w].last[n]>pi_lanes[end].last[n])end=w;
++        total+=pi_lanes[end].key_ns[n];
++    }
++    return total;
++}
++void pi_clock_begin(void) { memset(pi_lanes,0,sizeof(pi_lanes)); }
++int64_t pi_clock_end(int *nodes) {
++    int64_t total=0; *nodes=0;
++    for(int n=0;n<64;++n){
++        int64_t first=INT64_MAX,last=0;
++        for(int w=0;w<4;++w)if(pi_lanes[w].last[n]){
++            if(pi_lanes[w].first[n]<first)first=pi_lanes[w].first[n];
++            if(pi_lanes[w].last[n]>last)last=pi_lanes[w].last[n];
++        }
++        if(last){++*nodes;total+=last-first;}
++    }
++    return total;
++}
++
+ static thread_ret_t ggml_graph_compute_thread(void * data) {
+     struct ggml_compute_state * state = (struct ggml_compute_state *) data;
+     struct ggml_threadpool    * tp    = state->threadpool;
+@@ -3159,6 +3187,10 @@ static thread_ret_t ggml_graph_compute_thread(void * data) {
+ 
+         // TODO: move fused-op detection into ggml_graph_plan so fusion decisions are made once at planning time
+         // Try fused ops, fall back to normal compute
++        const char *pi_name=node->name;
++        const int pi_index=pi_name[0]=='p' && !strncmp(pi_name,"pi_cache_",9) ?
++            (!strncmp(pi_name+9,"read.",5)?atoi(pi_name+14):!strncmp(pi_name+9,"write.",6)?atoi(pi_name+15):-1) : -1;
++        const int64_t pi_start=pi_index>=0?ggml_time_us():0;
+         const int n_fused = ggml_cpu_try_fuse_ops(cgraph, node_n, &params, cplan);
+         if (n_fused > 0) {
+             node_n += n_fused;
+@@ -3166,6 +3198,10 @@ static thread_ret_t ggml_graph_compute_thread(void * data) {
+             ggml_compute_forward(&params, node);
+         }
+ 
++        if(pi_index>=0 && pi_index<64 && state->ith<4){
++            pi_lanes[state->ith].first[pi_index]=pi_start;
++            pi_lanes[state->ith].last[pi_index]=ggml_time_us();
++        }
+         if (state->ith == 0 && cplan->abort_callback &&
+                 cplan->abort_callback(cplan->abort_callback_data)) {
+             atomic_store_explicit(&tp->abort, node_n + 1, memory_order_relaxed);
+diff --git a/src/whisper.cpp b/src/whisper.cpp
+index 1c7771f..cfa624d 100644
+--- a/src/whisper.cpp
++++ b/src/whisper.cpp
+@@ -813,7 +813,10 @@ struct vad_time_mapping {
+     int64_t original_time;   // Corresponding time in original audio
+ };
+ 
++#include "graph.h"
++
+ struct whisper_state {
++    pi_s1::Window pi_cross;
+     int64_t t_sample_us = 0;
+     int64_t t_encode_us = 0;
+     int64_t t_decode_us = 0;
+@@ -2359,6 +2362,12 @@ static struct ggml_cgraph * whisper_build_graph_cross(
+                     Vcross,
+                     layer.cross_attn_v_b);
+ 
++        if(!wstate.pi_cross.layers.empty()){
++            auto &l=wstate.pi_cross.layers[il];
++            ggml_build_forward_expand(gf,pi_s1::write_graph(ctx0,l.cache.k,Kcross,il,false));
++            ggml_build_forward_expand(gf,pi_s1::write_graph(ctx0,l.cache.v,Vcross,il,true));
++            continue;
++        }
+         struct ggml_tensor * k;
+         struct ggml_tensor * v;
+ 
+@@ -2497,6 +2506,7 @@ static bool whisper_encode_internal(
+         }
+     }
+ 
++    const int64_t pi_cross_start=ggml_time_us();
+     // cross
+     if (!whisper_cross_external(wstate)) {
+         auto & sched = wstate.sched_cross.sched;
+@@ -2513,6 +2523,8 @@ static bool whisper_encode_internal(
+         }
+     }
+ 
++    extern int64_t pi_prepare_us;
++    pi_prepare_us=ggml_time_us()-pi_cross_start;
+     wstate.t_encode_us += ggml_time_us() - t_start_us;
+     wstate.n_encode++;
+ 
+@@ -2741,7 +2753,10 @@ static struct ggml_cgraph * whisper_build_graph_decoder(
+                         ggml_reshape_3d(ctx0, Qcur, n_state_head, n_head, n_tokens),
+                         0, 2, 1, 3);
+ 
+-            if (wctx.params.flash_attn) {
++            if(!wstate.pi_cross.layers.empty()){
++                cur=pi_s1::read_graph(ctx0,wstate.pi_cross.layers[il],Q,KQscale,il);
++                cur=ggml_reshape_2d(ctx0,cur,n_state,n_tokens);
++            } else if (wctx.params.flash_attn) {
+                 struct ggml_tensor * Kcross =
+                     ggml_view_3d(ctx0, wstate.kv_cross.k,
+                             n_state_head, n_audio_ctx, n_head,
+@@ -3484,6 +3499,8 @@ struct whisper_state * whisper_init_state(whisper_context * ctx) {
+         WHISPER_LOG_INFO("%s: kv self size  = %7.2f MB\n", __func__, memory_size / 1e6);
+     }
+ 
++    state->pi_cross.init(ctx->model.hparams.n_text_layer,ctx->model.hparams.n_text_head,ctx->model.hparams.n_audio_ctx);
++    if(state->pi_cross.layers.empty()){
+     if (!whisper_kv_cache_init(state->kv_cross, state->backends[0], ctx->itype,
+                 ctx->model.hparams.n_text_state,
+                 ctx->model.hparams.n_text_layer,
+@@ -3498,6 +3515,7 @@ struct whisper_state * whisper_init_state(whisper_context * ctx) {
+         WHISPER_LOG_INFO("%s: kv cross size = %7.2f MB\n", __func__, memory_size / 1e6);
+     }
+ 
++    }
+     if (!whisper_kv_cache_init(state->kv_pad, state->backends[0], ctx->itype,
+                 ctx->model.hparams.n_audio_state,
+                 1,
+@@ -9390,3 +9408,5 @@ static void whisper_log_callback_default(ggml_log_level level, const char * text
+     fputs(text, stderr);
+     fflush(stderr);
+ }
++
++int64_t pi_prepare_us=0;

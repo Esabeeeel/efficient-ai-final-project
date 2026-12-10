@@ -1,0 +1,98 @@
+{
+  "tiny-gptq-q4_0": {
+    "weights": "ggml-tiny-gptq-q4_0.bin",
+    "weight_sha256": "ec15db16ea177f85c32341ab2767ede07237ffff77881639834e3ce75c134651",
+    "plans": {
+      "clpkv-2bit": {
+        "file": "tiny-gptq-q4_0/clpkv-2bit.kvp",
+        "sha256": "9a24aab4fd32033b9cfdaf90a0b8b6a3d7409a0524e2b69ef9ff43bbe232bd09",
+        "bits_k_v": [
+          2
+        ],
+        "kappa": [
+          3.0
+        ]
+      },
+      "clpkv-3bit": {
+        "file": "tiny-gptq-q4_0/clpkv-3bit.kvp",
+        "sha256": "60c42053dba8e51aabec4b5575a04df31f974c063b78efde572b3fe70839925e",
+        "bits_k_v": [
+          3
+        ],
+        "kappa": [
+          4.0
+        ]
+      },
+      "clpkv-4bit": {
+        "file": "tiny-gptq-q4_0/clpkv-4bit.kvp",
+        "sha256": "d11f27061fcbe2a0ad5b5faece7ff6d8bdbe64d56410d822d98769e864ee8af2",
+        "bits_k_v": [
+          4
+        ],
+        "kappa": [
+          4.0
+        ]
+      },
+      "fp16": {
+        "file": "tiny-gptq-q4_0/fp16.kvp",
+        "sha256": "66a985cc26830915a14dbdc5ae490f7038481496d9a72dc3023ea3fdf10f7298",
+        "bits_k_v": [
+          16
+        ],
+        "kappa": [
+          1.0
+        ]
+      }
+    },
+    "layers": 4,
+    "heads": 6
+  },
+  "small-gptq-q4_0": {
+    "weights": "ggml-small-gptq-q4_0.bin",
+    "weight_sha256": "4e7eff4be8240043f4d4e44142970dfe9d6381248de961eda7cbd2b5ac841263",
+    "plans": {
+      "clpkv-2bit": {
+        "file": "small-gptq-q4_0/clpkv-2bit.kvp",
+        "sha256": "f7334c1043e29a8c9994be98d19faa1c535fdf562f7505e752c97cd7840786b9",
+        "bits_k_v": [
+          2
+        ],
+        "kappa": [
+          3.0
+        ]
+      },
+      "clpkv-3bit": {
+        "file": "small-gptq-q4_0/clpkv-3bit.kvp",
+        "sha256": "b5d5385742a1d08c1a855237b3c50d1156aee22080f7e15fe5df10954dca73f1",
+        "bits_k_v": [
+          3
+        ],
+        "kappa": [
+          4.0
+        ]
+      },
+      "clpkv-4bit": {
+        "file": "small-gptq-q4_0/clpkv-4bit.kvp",
+        "sha256": "4c299e0a2714e81048bd29826f403a4db6b323fb60e348c6bd6850de274ac2d4",
+        "bits_k_v": [
+          4
+        ],
+        "kappa": [
+          4.0
+        ]
+      },
+      "fp16": {
+        "file": "small-gptq-q4_0/fp16.kvp",
+        "sha256": "3fbc3450702ac590e4b6e124d077b876c11073d0955f8e0dd189c7fd1231e434",
+        "bits_k_v": [
+          16
+        ],
+        "kappa": [
+          1.0
+        ]
+      }
+    },
+    "layers": 12,
+    "heads": 12
+  }
+}

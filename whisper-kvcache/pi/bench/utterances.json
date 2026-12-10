@@ -1,0 +1,302 @@
+{
+ "format": "raw little-endian float32, 16 kHz mono",
+ "utterances": [
+  {
+   "group": "short",
+   "file": "pcm/00000.f32",
+   "corpus": "librispeech",
+   "split": "dev-clean",
+   "id": "1272-128104-0001",
+   "samples": 77040,
+   "pcm_sha256": "82fa5b3de8c517a1a7605f5a648bf22ffd91fa4d181567f1404724a50d0bfbe2"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00001.f32",
+   "corpus": "librispeech",
+   "split": "dev-clean",
+   "id": "1272-128104-0005",
+   "samples": 144160,
+   "pcm_sha256": "907458cefefda0f920a5b08610dd943adf84634d6f3377cea862fd409e25c2cd"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00002.f32",
+   "corpus": "librispeech",
+   "split": "dev-clean",
+   "id": "1272-135031-0010",
+   "samples": 143920,
+   "pcm_sha256": "422d38e246e43815b6e6ffefda359cb96549694a9a49d4b40f5d1b3ecf306715"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00003.f32",
+   "corpus": "librispeech",
+   "split": "dev-clean",
+   "id": "1272-135031-0022",
+   "samples": 43120,
+   "pcm_sha256": "762017d027aab4e13b392ef84f23a3f2f4cceab943df461aaf5ebeb998313af7"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00004.f32",
+   "corpus": "librispeech",
+   "split": "dev-other",
+   "id": "116-288045-0002",
+   "samples": 154000,
+   "pcm_sha256": "82bc713f624ed2430a8358c5da7054246f577e354227909d25d3889c28a7d86d"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00005.f32",
+   "corpus": "librispeech",
+   "split": "dev-other",
+   "id": "116-288045-0019",
+   "samples": 56080,
+   "pcm_sha256": "f121c363c41b74376d3dfffab47216cd84ecab87c585ce564b4d38ad4eeafcd9"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00006.f32",
+   "corpus": "librispeech",
+   "split": "dev-other",
+   "id": "116-288046-0003",
+   "samples": 62800,
+   "pcm_sha256": "72510e4fa2e8d7b74b9ee83de412d184564b249573fe830037d4dba8729309e0"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00007.f32",
+   "corpus": "librispeech",
+   "split": "dev-other",
+   "id": "116-288046-0005",
+   "samples": 47760,
+   "pcm_sha256": "65be5b6e660312293ec5a968ce94c78ece86a7c0898370d16b0c9ed64656ea59"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00008.f32",
+   "corpus": "tedlium",
+   "split": "validation",
+   "id": "Al_Gore-110.68-118.30--F0_M",
+   "samples": 121920,
+   "pcm_sha256": "9f82727f3b0c9abcbb4e9f34ebce8e2f87dbcafad0e18b2d5391ab598865ca46"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00009.f32",
+   "corpus": "tedlium",
+   "split": "validation",
+   "id": "Al_Gore-118.30-126.59--F0_M",
+   "samples": 132640,
+   "pcm_sha256": "8f193c92b43ef7e93057f3105742cbe67aac656a4588c7df9f165e2380f3ada7"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00010.f32",
+   "corpus": "tedlium",
+   "split": "validation",
+   "id": "Al_Gore-126.59-135.11--F0_M",
+   "samples": 136320,
+   "pcm_sha256": "ebce2d33159eb0f5b744545269f4343acfbbab4a10613659644edcb90d7ea711"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00011.f32",
+   "corpus": "tedlium",
+   "split": "validation",
+   "id": "Al_Gore-13.04-23.46--F0_M",
+   "samples": 166720,
+   "pcm_sha256": "839c42bb19d4733f85aac8c5174d9ad990ba57dbf7d3098dc4c4827844bef065"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00012.f32",
+   "corpus": "voxpopuli",
+   "split": "validation",
+   "id": "20090204-0900-PLENARY-12-en_20090204-17-04-59_3",
+   "samples": 141121,
+   "pcm_sha256": "b14c16546986887c53c6f6894a832660ccb73dee65268c70bc3643cf55e6af0a"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00013.f32",
+   "corpus": "voxpopuli",
+   "split": "validation",
+   "id": "20090204-0900-PLENARY-3-en_20090204-09-07-32_13",
+   "samples": 445424,
+   "pcm_sha256": "3690149713d969250cf343f464bde90ccdb6aa558dc650f760a5e2f45540dbfd"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00014.f32",
+   "corpus": "voxpopuli",
+   "split": "validation",
+   "id": "20090204-0900-PLENARY-3-en_20090204-09-07-32_16",
+   "samples": 330224,
+   "pcm_sha256": "f8f0389b55b394ccd5b3cad68fd116d260473bdc82f5cd92d5a40728a2557fa7"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00015.f32",
+   "corpus": "voxpopuli",
+   "split": "validation",
+   "id": "20090204-0900-PLENARY-3-en_20090204-09-07-32_2",
+   "samples": 116798,
+   "pcm_sha256": "ac8d2f8509b945cca959a15307cd2a5cbd974a3f8e014eaa7e498a45b63cf557"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00016.f32",
+   "corpus": "fleurs",
+   "split": "dev",
+   "id": "fleurs_1510_1009709090964908274",
+   "samples": 126720,
+   "pcm_sha256": "4e1805c3417bbfba3f1b569501721c81a5c496d9eb0e4285f7a6f887d2443270"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00017.f32",
+   "corpus": "fleurs",
+   "split": "dev",
+   "id": "fleurs_1510_2031944424456517788",
+   "samples": 113280,
+   "pcm_sha256": "3d7fdd248f97611facb7f58b9ad710968587f353cccd8819ae347e260b11b062"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00018.f32",
+   "corpus": "fleurs",
+   "split": "dev",
+   "id": "fleurs_1511_10927605878527486298",
+   "samples": 151680,
+   "pcm_sha256": "0d450b1cc35679135280f4896d10a46e1b690bd9b8f665e5cb52da6a6f49d883"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00019.f32",
+   "corpus": "fleurs",
+   "split": "dev",
+   "id": "fleurs_1512_7931741157330894890",
+   "samples": 212800,
+   "pcm_sha256": "e43c9e9237451e0cd47763fc43180240e15ce951ceff6acc83034c2474a5d90d"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00020.f32",
+   "corpus": "ami-ihm",
+   "split": "validation",
+   "id": "AMI_ES2011a_H00_FEE041_0108830_0109138",
+   "samples": 49280,
+   "pcm_sha256": "8c31617122d509f9abedaa1a61f62da542870c80776bafd06374bfcbf4366ed6"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00021.f32",
+   "corpus": "ami-ihm",
+   "split": "validation",
+   "id": "AMI_ES2011a_H01_FEE042_0009394_0009568",
+   "samples": 27840,
+   "pcm_sha256": "3737997a839cc167354dd5f8b3e430cecee134935693e5cf0e157de5ce76fec2"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00022.f32",
+   "corpus": "ami-ihm",
+   "split": "validation",
+   "id": "AMI_ES2011a_H01_FEE042_0082220_0082376",
+   "samples": 24960,
+   "pcm_sha256": "8212d056fb1ce39b972cb1b5153db3eb8841cb8e482bafdfdc88d59d5d7560ef"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00023.f32",
+   "corpus": "ami-ihm",
+   "split": "validation",
+   "id": "AMI_ES2011a_H01_FEE042_0105653_0105891",
+   "samples": 38080,
+   "pcm_sha256": "5b64ccf37a4046cfe11aae8edf9f0657928feb2042432aa38e51db6d8d123fe9"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00024.f32",
+   "corpus": "ami-sdm",
+   "split": "validation",
+   "id": "AMI_ES2011a_sdm_FEE041_0030285_0030548",
+   "samples": 42080,
+   "pcm_sha256": "6e09ecef843a829efa9190d0930a2a181106a1f824579b15fee2a41cf84407c5"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00025.f32",
+   "corpus": "ami-sdm",
+   "split": "validation",
+   "id": "AMI_ES2011a_sdm_FEE041_0047069_0047412",
+   "samples": 54880,
+   "pcm_sha256": "ce28efd0a2f3df8aeec0a56a70c9d011868ea6ebd154726c34ec1417fc3ad56f"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00026.f32",
+   "corpus": "ami-sdm",
+   "split": "validation",
+   "id": "AMI_ES2011a_sdm_FEE041_0055549_0055888",
+   "samples": 54240,
+   "pcm_sha256": "9edaf0c64ebe651fefb93457f84ef032f0cda00d4dc6691c17e50eaf0f910673"
+  },
+  {
+   "group": "short",
+   "file": "pcm/00027.f32",
+   "corpus": "ami-sdm",
+   "split": "validation",
+   "id": "AMI_ES2011a_sdm_FEE041_0077762_0077937",
+   "samples": 28000,
+   "pcm_sha256": "00d89b07f11566961ee503b3f95eb5f6f74956bc3a77a068c4165beb3c0dfde4"
+  },
+  {
+   "group": "long",
+   "file": "pcm/long-00.f32",
+   "corpus": "tedlium",
+   "split": "validation",
+   "id": "Wade_Davis-956.57-986.13--F0_M",
+   "samples": 472960,
+   "pcm_sha256": "7eaf91766f85b9e128928dea672c94ce05b8e700fae0e6ed566260e80ec62719"
+  },
+  {
+   "group": "long",
+   "file": "pcm/long-01.f32",
+   "corpus": "voxpopuli",
+   "split": "validation",
+   "id": "20180118-0900-PLENARY-4-en_20180118-10-27-06_3",
+   "samples": 472320,
+   "pcm_sha256": "57345ee663ca8d02965c6e9d45c1d8beb224f7a85b602d9da8cfa607452269a1"
+  },
+  {
+   "group": "long",
+   "file": "pcm/long-02.f32",
+   "corpus": "librispeech",
+   "split": "dev-other",
+   "id": "1255-138279-0000",
+   "samples": 472000,
+   "pcm_sha256": "c9b6223a871613756b1d087c7ff916874f07c006f9312e06f540856e3e7e35bd"
+  },
+  {
+   "group": "long",
+   "file": "pcm/long-03.f32",
+   "corpus": "fleurs",
+   "split": "dev",
+   "id": "fleurs_1604_7777234891538102330",
+   "samples": 465600,
+   "pcm_sha256": "6bed6839ea910e9f4f082b3a3148649120d1e251d00ec4377eacc786df3e5430"
+  },
+  {
+   "group": "long",
+   "file": "pcm/long-04.f32",
+   "corpus": "voxpopuli",
+   "split": "validation",
+   "id": "20090204-0900-PLENARY-3-en_20090204-09-07-32_15",
+   "samples": 464320,
+   "pcm_sha256": "ecea21ddbf0afc16e2deeddd93ab76ca70d666abb2daf8b4078fa608750289d4"
+  }
+ ]
+}
