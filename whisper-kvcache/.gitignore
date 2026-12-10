@@ -1,0 +1,8 @@
+# fetched upstream source and build outputs
+pi/third_party/
+pi/build-*/
+# model files (GitHub Release) and benchmark audio (rebuilt locally, not redistributed)
+models/
+bench-audio/
+*.f32
+__pycache__/
